@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Brawlitaire</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&display=swap">
+</head>
+<body>
+  <header class="hud">
+    <div class="brand">Brawl<span>itaire</span></div>
+    <div class="meter" id="scoreBox">
+      <div class="meter-top"><span class="pts" id="score">0</span><span class="goal">meta <b id="target">250</b></span></div>
+      <div class="bar"><i id="bar"></i></div>
+    </div>
+    <div class="stats">
+      <div class="stat" id="comboStat"><b id="combo">×1</b><small>combo</small></div>
+      <div class="stat"><b id="passes">2</b><small>voltas</small></div>
+      <div class="stat"><b id="phase">1</b><small>fase</small></div>
+    </div>
+    <button id="helpBtn" type="button">Regras</button>
+  </header>
+
+  <main id="stage" aria-label="Mesa de jogo. Arraste uma carta até o destino."></main>
+  <div id="feed" aria-live="polite"></div>
+
+  <div id="overlay" hidden></div>
+
+  <div id="help" hidden>
+    <div class="panel help" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <div class="help-head">
+        <h2 id="helpTitle">Regras</h2>
+        <button id="helpClose" type="button" aria-label="Fechar regras">Fechar</button>
+      </div>
+      <p>Bata a meta de pontos antes de ficar sem lances. Arraste a carta, ou a sequência, até onde ela deve ir. Clique no monte para comprar.</p>
+      <ul class="rules">
+        <li><b>Par novo no tableau:</b> 3 pontos por carta movida × combo. Desfazer e refazer o mesmo par não pontua.</li>
+        <li><b>Fundação:</b> (valor + 5) × combo. A vale 1, J 11, Q 12, K 13.</li>
+        <li><b>Revelar carta virada:</b> +5.</li>
+        <li><b>Combo:</b> sobe a cada lance que pontua e volta a ×1 quando você compra do monte.</li>
+      </ul>
+      <h3>Poderes</h3>
+      <ul class="powers" id="helpPowers"></ul>
+      <h3>Maldições surpresa</h3>
+      <p>Ficam escondidas em cartas comuns. Você só descobre quando a carta é revelada ou movida.</p>
+      <ul class="powers" id="helpCurses"></ul>
+      <div class="help-actions">
+        <button id="giveUp" type="button">Desistir da fase</button>
+        <button id="restart" type="button">Nova corrida</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
