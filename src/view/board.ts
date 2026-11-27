@@ -4,6 +4,7 @@ import type { Dest, Game, Source } from '../engine/game';
 import type { Card, GameEvent } from '../engine/types';
 import { CardView } from './cardView';
 import { Fx } from './fx';
+import { Arena } from './arena';
 import { playAbility, type AbilityCtx, type AbilityId } from './abilityFx';
 import { BASE_W, COLORS, type CardTextures } from './textures';
 
@@ -45,6 +46,7 @@ export class Board {
   private readonly cardLayer = new Container();
   private readonly views = new Map<number, CardView>();
   readonly fx: Fx;
+  private readonly arena: Arena;
   private game: Game | null = null;
   private L!: Layout;
   private drag: Drag | null = null;
@@ -53,7 +55,8 @@ export class Board {
   constructor(private readonly app: Application, private readonly tex: CardTextures, private readonly hooks: BoardHooks) {
     this.cardLayer.sortableChildren = true;
     this.world.addChild(this.slots, this.slotLabels, this.stockHit, this.cardLayer);
-    app.stage.addChild(this.world);
+    this.arena = new Arena(app);
+    app.stage.addChild(this.arena.view, this.world);
     this.fx = new Fx(app, this.world);
 
     app.stage.eventMode = 'static';
@@ -111,7 +114,10 @@ export class Board {
       v.position.set(t.x, t.y);
       v.zIndex = t.z;
     }
-    this.lockedUntil = performance.now() + (0.15 + order.length * step + 0.5) * 1000;
+    const dealEnd = 0.15 + order.length * step + 0.5;
+    this.fx.announce(`ROUND ${game.state.phase}`, 0xffffff, { delay: 0.25, hold: 0.55 });
+    this.fx.announce('LUTE!', 0xffd23f, { delay: Math.max(1.45, dealEnd - 0.2), hold: 0.4, shake: 12 });
+    this.lockedUntil = performance.now() + Math.max(dealEnd, 1.9) * 1000;
   }
 
   /** Reposiciona tudo sem animação quando o tamanho da mesa muda de verdade. */
@@ -139,6 +145,7 @@ export class Board {
   private computeLayout(): Layout {
     const { width: w, height: h } = this.app.screen;
     this.laidOut = { w, h };
+    this.arena.draw(w, h);
     const pad = Math.max(10, Math.min(28, w * 0.025));
     const gap = w < 520 ? 5 : 14;
     let cw = Math.min(118, (w - 2 * pad - 6 * gap) / 7);
@@ -159,21 +166,23 @@ export class Board {
     const L = this.L;
     const g = this.slots.clear();
     this.slotLabels.removeChildren().forEach(c => c.destroy());
-    const slot = (x: number, y: number, text: string) => {
-      g.roundRect(x - L.cw / 2, y - L.ch / 2, L.cw, L.ch, L.cw * 0.1)
-        .fill({ color: 0xffffff, alpha: 0.035 })
-        .stroke({ width: 2, color: 0xffffff, alpha: 0.12 });
+    // Lugares vazios em neon: magenta no monte e descarte, dourado na fundação, ciano no tableau.
+    const slot = (x: number, y: number, text: string, color: number) => {
+      const rect = [x - L.cw / 2, y - L.ch / 2, L.cw, L.ch, L.cw * 0.1] as const;
+      g.roundRect(...rect).fill({ color: 0x07060d, alpha: 0.55 })
+        .roundRect(...rect).stroke({ width: 7, color, alpha: 0.16 })
+        .roundRect(...rect).stroke({ width: 2, color, alpha: 0.75 });
       if (!text) return;
-      const t = new Text({ text, style: { fontFamily: 'Anton, Impact, sans-serif', fontSize: L.cw * 0.36, fill: 0xffffff } });
-      t.alpha = 0.16;
+      const t = new Text({ text, style: { fontFamily: 'Bungee, Impact, sans-serif', fontSize: L.cw * 0.34, fill: color } });
+      t.alpha = 0.45;
       t.anchor.set(0.5);
       t.position.set(x, y);
       this.slotLabels.addChild(t);
     };
-    slot(L.colX[0], L.topY, '↻');
-    slot(L.colX[1], L.topY, '');
-    for (let i = 0; i < 4; i++) slot(L.colX[3 + i], L.topY, 'A');
-    for (let i = 0; i < 7; i++) slot(L.colX[i], L.tabTop + L.ch / 2, 'K');
+    slot(L.colX[0], L.topY, '↻', 0xff3fa4);
+    slot(L.colX[1], L.topY, '', 0xff3fa4);
+    for (let i = 0; i < 4; i++) slot(L.colX[3 + i], L.topY, 'A', 0xffd23f);
+    for (let i = 0; i < 7; i++) slot(L.colX[i], L.tabTop + L.ch / 2, 'K', 0x3fd8ff);
     this.stockHit.clear()
       .roundRect(L.colX[0] - L.cw / 2, L.topY - L.ch / 2, L.cw, L.ch, L.cw * 0.1)
       .fill({ color: 0xffffff, alpha: 0.001 });
@@ -254,8 +263,13 @@ export class Board {
     const end = ev.find(e => e.type === 'end');
     if (end && end.type === 'end') {
       this.lockedUntil = Number.POSITIVE_INFINITY;
-      if (end.result === 'win') gsap.delayedCall(0.6, () => this.fx.confetti());
-      gsap.delayedCall(end.result === 'win' ? 1.4 : 1.0, () => this.hooks.onEnd(end.result));
+      if (end.result === 'win') {
+        gsap.delayedCall(0.5, () => this.fx.confetti());
+        this.fx.announce('VITÓRIA!', 0xffd23f, { delay: 0.45, hold: 0.8, shake: 14 });
+      } else {
+        this.fx.announce('K.O.', 0xe0262b, { delay: 0.35, hold: 0.9, shake: 24, size: 1.5, flash: 0xe0262b });
+      }
+      gsap.delayedCall(2.0, () => this.hooks.onEnd(end.result));
     }
   }
 

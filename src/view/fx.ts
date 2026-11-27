@@ -97,7 +97,7 @@ export class Fx {
     const t = new Text({
       text,
       style: {
-        fontFamily: 'Anton, Impact, sans-serif', fontSize: size, fill: color, letterSpacing: 1,
+        fontFamily: 'Bungee, Impact, sans-serif', fontSize: size, fill: color, letterSpacing: 1,
         stroke: { color: 0x0b0c10, width: Math.max(4, size / 6), join: 'round' },
       },
     });
@@ -110,6 +110,39 @@ export class Fx {
       .to(t.scale, { x: 1, y: 1, duration: 0.12 })
       .to(t, { y: y - 70, duration: 0.9, ease: 'power1.out' }, 0.1)
       .to(t, { alpha: 0, duration: 0.35, ease: 'power1.in' }, 0.75);
+  }
+
+  /** Anúncio de fliperama no centro da tela: entra batendo, segura e some crescendo. */
+  announce(text: string, color: number, opts: { delay?: number; hold?: number; shake?: number; size?: number; flash?: number } = {}) {
+    const { width, height } = this.app.screen;
+    const size = Math.min(width * 0.13, height * 0.16) * (opts.size ?? 1);
+    const t = new Text({
+      text,
+      style: {
+        fontFamily: 'Bungee, Impact, sans-serif', fontSize: size, fill: color, letterSpacing: 2,
+        stroke: { color: 0x000000, width: size / 7, join: 'round' },
+        dropShadow: { color: 0xff2a6d, distance: size / 12, angle: Math.PI / 4, blur: 0, alpha: 1 },
+      },
+    });
+    t.anchor.set(0.5);
+    t.position.set(width / 2, height * 0.42);
+    t.alpha = 0;
+    t.scale.set(3);
+    this.layer.addChild(t);
+    const hold = opts.hold ?? 0.6;
+    gsap.timeline({ delay: opts.delay ?? 0, onComplete: () => t.destroy() })
+      .to(t, { alpha: 1, duration: 0.05 })
+      .to(t.scale, {
+        x: 1, y: 1, duration: 0.22, ease: 'power4.in',
+        onComplete: () => {
+          this.shake(opts.shake ?? 8);
+          if (opts.flash !== undefined) this.flash(opts.flash, 0.3);
+          this.burst(width / 2, height * 0.42, [color, 0xffffff], 20, 520, { shape: 'shard', size: 5 });
+        },
+      })
+      .to(t.scale, { x: 1.06, y: 1.06, duration: hold, ease: 'none' })
+      .to(t.scale, { x: 1.5, y: 1.5, duration: 0.2, ease: 'power2.in' })
+      .to(t, { alpha: 0, duration: 0.2 }, '<');
   }
 
   flash(color: number, alpha = 0.35) {

@@ -6,19 +6,23 @@
   <title>Brawlitaire</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Inter:wght@400;600;800&family=Press+Start+2P&display=swap">
 </head>
 <body>
   <header class="hud">
     <div class="brand">Brawl<span>itaire</span></div>
     <div class="meter" id="scoreBox">
-      <div class="meter-top"><span class="pts" id="score">0</span><span class="goal">meta <b id="target">250</b></span></div>
+      <div class="meter-top">
+        <span class="tag">P1</span>
+        <span class="pts" id="score">0</span>
+        <span class="goal">META <b id="target">250</b></span>
+      </div>
       <div class="bar"><i id="bar"></i></div>
     </div>
+    <div class="round"><small>ROUND</small><b id="phase">1</b></div>
     <div class="stats">
-      <div class="stat" id="comboStat"><b id="combo">×1</b><small>combo</small></div>
-      <div class="stat"><b id="passes">2</b><small>voltas</small></div>
-      <div class="stat"><b id="phase">1</b><small>fase</small></div>
+      <div class="stat" id="comboStat"><b id="combo">×1</b><small>COMBO</small></div>
+      <div class="stat"><b id="passes">2</b><small>VOLTAS</small></div>
     </div>
     <button id="helpBtn" type="button">Regras</button>
   </header>

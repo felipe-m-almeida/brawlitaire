@@ -45,7 +45,7 @@ export class CardView extends Container {
     this.skull.t.text = '☠︎';
 
     const veil = new Graphics().roundRect(-BASE_W / 2, -BASE_H / 2, BASE_W, BASE_H, RADIUS).fill({ color: 0x1e143c, alpha: 0.62 });
-    this.chainText = new Text({ text: '', style: { fontFamily: 'Anton, Impact, sans-serif', fontSize: 30, fill: 0xffffff, align: 'center' } });
+    this.chainText = new Text({ text: '', style: { fontFamily: 'Bungee, Impact, sans-serif', fontSize: 24, fill: 0xffffff, align: 'center' } });
     this.chainText.anchor.set(0.5);
     this.chainLayer.addChild(veil, this.chainText);
 

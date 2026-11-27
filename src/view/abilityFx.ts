@@ -66,7 +66,7 @@ function star(points: number, outer: number, inner: number, fill: number, stroke
 function word(text: string, size: number, fill: number, stroke = OUT): Text {
   const t = new Text({
     text,
-    style: { fontFamily: 'Anton, Impact, sans-serif', fontSize: size, fill, stroke: { color: stroke, width: size / 7, join: 'round' } },
+    style: { fontFamily: 'Bungee, Impact, sans-serif', fontSize: size, fill, stroke: { color: stroke, width: size / 7, join: 'round' } },
   });
   t.anchor.set(0.5);
   return t;

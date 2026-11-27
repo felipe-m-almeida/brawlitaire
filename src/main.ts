@@ -31,7 +31,8 @@ gsap.ticker.lagSmoothing(0);
 async function boot() {
   await Promise.all([
     document.fonts.load('800 32px Inter'),
-    document.fonts.load('400 32px Anton'),
+    document.fonts.load('400 32px Bungee'),
+    document.fonts.load('400 16px "Press Start 2P"'),
   ]).catch(() => undefined);
 
   const stageEl = document.getElementById('stage')!;

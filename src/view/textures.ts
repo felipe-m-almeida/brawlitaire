@@ -6,16 +6,19 @@ export const BASE_W = 120;
 export const BASE_H = 168;
 export const RADIUS = 12;
 
+/**
+ * Paleta de fliperama: os naipes são os dois corners do ringue,
+ * vermelho (copas e ouros) e azul (espadas e paus).
+ */
 export const COLORS = {
-  gold: 0xf2c14e,
-  curse: 0x9a7bea,
-  red: 0xe2413b,
-  paper: 0xf6f3ea,
-  paperEdge: 0xcfc8b6,
-  ink: 0x1d1f24,
-  inkRed: 0xc4302b,
-  back: 0x7d1f1c,
-  backAlt: 0x962a25,
+  gold: 0xffd23f,
+  curse: 0xb38cff,
+  red: 0xe0262b,
+  paper: 0xfbf7ec,
+  outline: 0x0d0b1a,
+  ink: 0x1d3fa8,
+  inkRed: 0xe0262b,
+  back: 0x101330,
 } as const;
 
 export const SUIT_GLYPHS = ['♠', '♥', '♦', '♣'];
@@ -27,7 +30,10 @@ export interface CardTextures {
 }
 
 const BODY = 'Inter, "Segoe UI", system-ui, sans-serif';
-const DISPLAY = 'Anton, Impact, "Arial Narrow", sans-serif';
+const CHUNKY = 'Bungee, Impact, "Arial Black", sans-serif';
+const OUT = COLORS.outline;
+
+const suitColor = (suit: Suit) => (isRed(suit) ? COLORS.inkRed : COLORS.ink);
 
 function label(text: string, size: number, color: number, family = BODY, weight: '400' | '800' = '800') {
   const t = new Text({ text, style: { fontFamily: family, fontSize: size, fontWeight: weight, fill: color } });
@@ -35,55 +41,92 @@ function label(text: string, size: number, color: number, family = BODY, weight:
   return t;
 }
 
-function corner(rank: number, suit: Suit, color: number) {
+/** Texto com sombra dura deslocada, no estilo de letreiro de fliperama. */
+function punchText(text: string, size: number, color: number, family = CHUNKY, weight: '400' | '800' = '400', offset = 2) {
   const c = new Container();
-  const r = label(RANK_LABELS[rank], rank === 10 ? 24 : 28, color);
-  const s = label(SUIT_GLYPHS[suit], 22, color);
-  r.position.set(0, 0);
-  s.position.set(0, 26);
+  const shadow = label(text, size, OUT, family, weight);
+  shadow.position.set(offset, offset);
+  c.addChild(shadow, label(text, size, color, family, weight));
+  return c;
+}
+
+function corner(rank: number, suit: Suit) {
+  const color = suitColor(suit);
+  const c = new Container();
+  const r = punchText(RANK_LABELS[rank], rank === 10 ? 19 : 24, color);
+  const s = punchText(SUIT_GLYPHS[suit], 19, color, BODY, '800', 1.5);
+  s.position.set(0, 25);
   c.addChild(r, s);
   return c;
+}
+
+/** Retícula de quadrinho num canto do cartão (triângulo de pontos). */
+function halftone(g: Graphics, color: number, fromRight: boolean, fromBottom: boolean) {
+  const size = 58;
+  for (let i = 0; i < size; i += 6) {
+    for (let j = 0; j < size - i; j += 6) {
+      const r = 1.9 * (1 - (i + j) / size) + 0.4;
+      const x = fromRight ? BASE_W - 8 - j : 8 + j;
+      const y = fromBottom ? BASE_H - 8 - i : 8 + i;
+      g.circle(x, y, r).fill({ color, alpha: 0.16 });
+    }
+  }
+}
+
+function star(points: number, outer: number, inner: number) {
+  const pts: number[] = [];
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 ? inner : outer;
+    const a = (i / (points * 2)) * Math.PI * 2 - Math.PI / 2;
+    pts.push(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  return pts;
 }
 
 /* ---------- Figuras: Valete, Dama e Rei como lutadores ---------- */
 
 const SKIN = 0xf0c9a0;
 const HAIR = 0x3a2a20;
-const GOLD = 0xd9a23a;
-const OUT = 0x1d1f24;
-const NAVY = 0x2b3550;
-const GLOVE_RED = 0xd23a32;
-const ERMINE = 0xf6f3ea;
+const GOLD = 0xe0a92a;
+const ERMINE = 0xfbf7ec;
 /** Moldura da figura na carta; cada metade tem FRAME.w × HALF. */
 const FRAME = { x: 33, y: 12, w: 54, h: 144 };
 const HALF = 72;
-const line = { width: 1.2, color: OUT };
+const line = { width: 1.3, color: OUT };
 
 function glove(g: Graphics, x: number, y: number, color: number) {
   g.roundRect(x - 7, y - 8, 14, 15, 6).fill(color).stroke(line);
   g.circle(x - 6, y - 1, 3.2).fill(color).stroke({ width: 1, color: OUT });
   g.rect(x - 6, y + 6, 12, 4).fill(ERMINE).stroke({ width: 1, color: OUT });
+  g.roundRect(x - 4, y - 6, 3, 5, 1.5).fill({ color: 0xffffff, alpha: 0.4 });
 }
 
 function head(g: Graphics, fierce: boolean) {
   g.rect(23, 46, 8, 9).fill(SKIN).stroke(line);
   g.circle(27, 38, 11).fill(SKIN).stroke(line);
   g.circle(23, 38.5, 1.4).fill(OUT).circle(31, 38.5, 1.4).fill(OUT);
-  if (fierce) g.moveTo(19.5, 33.5).lineTo(25, 35.6).moveTo(34.5, 33.5).lineTo(29, 35.6).stroke({ width: 1.7, color: OUT });
+  if (fierce) g.moveTo(19.5, 33.5).lineTo(25, 35.6).moveTo(34.5, 33.5).lineTo(29, 35.6).stroke({ width: 1.8, color: OUT });
   else g.moveTo(20.5, 35).lineTo(25, 34.4).moveTo(33.5, 35).lineTo(29, 34.4).stroke({ width: 1.1, color: OUT });
 }
 
-/** Meia figura (busto), desenhada numa caixa FRAME.w × HALF, com o peito encostado na linha do meio. */
+/** Meia figura (busto) sobre raios de tela de seleção, numa caixa FRAME.w × HALF. */
 function courtHalf(rank: number, suit: Suit): Container {
   const red = isRed(suit);
-  const cloth = red ? COLORS.inkRed : NAVY;
-  const gloveColor = red ? NAVY : GLOVE_RED;
-  const tint = red ? 0xf4dcd6 : 0xdfe3ea;
+  const cloth = red ? COLORS.inkRed : COLORS.ink;
+  const gloveColor = red ? COLORS.ink : COLORS.inkRed;
+  const tint = red ? 0xffd9d2 : 0xd6e0ff;
 
   const c = new Container();
   const g = new Graphics();
   c.addChild(g);
   g.rect(0, 0, FRAME.w, HALF).fill(tint);
+  // Raios saindo do peito da figura
+  const cx = 27, cy = 60, R = 90, n = 14;
+  for (let i = 0; i < n; i += 2) {
+    const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
+    g.poly([cx, cy, cx + Math.cos(a0) * R, cy + Math.sin(a0) * R, cx + Math.cos(a1) * R, cy + Math.sin(a1) * R])
+      .fill({ color: 0xffffff, alpha: 0.55 });
+  }
 
   if (rank === 12) g.ellipse(27, 45, 15, 19).fill(HAIR).stroke(line);
 
@@ -105,8 +148,9 @@ function courtHalf(rank: number, suit: Suit): Container {
   if (rank === 11) {
     // Cabelo espetado e faixa de lutador
     g.poly([16, 33, 16, 24, 20, 28, 23, 19, 27, 26, 31, 19, 34, 28, 38, 24, 38, 33, 34, 29, 20, 29]).fill(HAIR).stroke(line);
-    g.rect(16, 28, 22, 3.6).fill(red ? NAVY : COLORS.inkRed).stroke({ width: 1, color: OUT });
-    g.poly([38, 29, 47, 26, 45, 33]).fill(red ? NAVY : COLORS.inkRed).stroke({ width: 1, color: OUT });
+    const band = red ? COLORS.ink : COLORS.inkRed;
+    g.rect(16, 28, 22, 3.6).fill(band).stroke({ width: 1, color: OUT });
+    g.poly([38, 29, 47, 26, 45, 33]).fill(band).stroke({ width: 1, color: OUT });
     g.moveTo(24, 44.3).lineTo(30, 43.6).stroke({ width: 1.3, color: OUT });
     glove(g, 8, 47, gloveColor);
     glove(g, 46, 47, gloveColor);
@@ -124,7 +168,7 @@ function courtHalf(rank: number, suit: Suit): Container {
     // Coroa, barba e bigode
     g.poly([15.5, 30, 15.5, 18, 21, 23.5, 27, 14, 33, 23.5, 38.5, 18, 38.5, 30]).fill(GOLD).stroke(line);
     g.rect(15.5, 27, 23, 3).fill(0xb98320);
-    g.circle(27, 24, 1.9).fill(COLORS.inkRed).circle(20.5, 27.5, 1.2).fill(NAVY).circle(33.5, 27.5, 1.2).fill(NAVY);
+    g.circle(27, 24, 1.9).fill(COLORS.inkRed).circle(20.5, 27.5, 1.2).fill(COLORS.ink).circle(33.5, 27.5, 1.2).fill(COLORS.ink);
     g.poly([16.5, 40, 19.5, 50, 27, 55, 34.5, 50, 37.5, 40, 33, 45.5, 21, 45.5]).fill(HAIR).stroke(line);
     g.poly([20.5, 44.5, 27, 42, 33.5, 44.5, 27, 45.8]).fill(HAIR);
     glove(g, 6, 63, gloveColor);
@@ -138,7 +182,7 @@ function courtHalf(rank: number, suit: Suit): Container {
 }
 
 function courtPanel(rank: number, suit: Suit): Container {
-  const color = isRed(suit) ? COLORS.inkRed : COLORS.ink;
+  const color = suitColor(suit);
   const panel = new Container();
   const top = courtHalf(rank, suit);
   top.position.set(FRAME.x, FRAME.y);
@@ -146,36 +190,44 @@ function courtPanel(rank: number, suit: Suit): Container {
   bottom.rotation = Math.PI;
   bottom.position.set(FRAME.x + FRAME.w, FRAME.y + FRAME.h);
   const border = new Graphics()
-    .moveTo(FRAME.x, FRAME.y + HALF).lineTo(FRAME.x + FRAME.w, FRAME.y + HALF).stroke({ width: 1.5, color: GOLD })
-    .roundRect(FRAME.x - 1, FRAME.y - 1, FRAME.w + 2, FRAME.h + 2, 5).stroke({ width: 2, color });
-  const pipTop = label(SUIT_GLYPHS[suit], 13, color);
-  pipTop.position.set(FRAME.x + 7, FRAME.y + 8);
-  const pipBottom = label(SUIT_GLYPHS[suit], 13, color);
-  pipBottom.position.set(FRAME.x + FRAME.w - 7, FRAME.y + FRAME.h - 8);
-  pipBottom.rotation = Math.PI;
-  panel.addChild(top, bottom, border, pipTop, pipBottom);
+    .moveTo(FRAME.x, FRAME.y + HALF).lineTo(FRAME.x + FRAME.w, FRAME.y + HALF).stroke({ width: 2, color: OUT })
+    .rect(FRAME.x - 1.5, FRAME.y - 1.5, FRAME.w + 3, FRAME.h + 3).stroke({ width: 3, color: OUT })
+    .rect(FRAME.x + 1.5, FRAME.y + 1.5, FRAME.w - 3, FRAME.h - 3).stroke({ width: 1.2, color, alpha: 0.8 });
+  panel.addChild(top, bottom, border);
   return panel;
 }
 
+/* ---------- Frente e verso ---------- */
+
 function buildFace(renderer: Renderer, suit: Suit, rank: number): Texture {
-  const color = isRed(suit) ? COLORS.inkRed : COLORS.ink;
+  const color = suitColor(suit);
   const root = new Container();
-  const bg = new Graphics()
-    .roundRect(0, 0, BASE_W, BASE_H, RADIUS).fill(COLORS.paper)
-    .roundRect(0.75, 0.75, BASE_W - 1.5, BASE_H - 1.5, RADIUS).stroke({ width: 1.5, color: COLORS.paperEdge });
+  const bg = new Graphics().roundRect(0, 0, BASE_W, BASE_H, RADIUS).fill(COLORS.paper);
+  halftone(bg, color, true, false);
+  halftone(bg, color, false, true);
+  bg.roundRect(6, 6, BASE_W - 12, BASE_H - 12, 7).stroke({ width: 1.5, color, alpha: 0.45 });
+  bg.roundRect(1.75, 1.75, BASE_W - 3.5, BASE_H - 3.5, RADIUS - 1).stroke({ width: 3.5, color: OUT });
   root.addChild(bg);
 
-  const tl = corner(rank, suit, color);
-  tl.position.set(19, 22);
-  const br = corner(rank, suit, color);
-  br.position.set(BASE_W - 19, BASE_H - 22);
+  const tl = corner(rank, suit);
+  tl.position.set(19, 21);
+  const br = corner(rank, suit);
+  br.position.set(BASE_W - 19, BASE_H - 21);
   br.rotation = Math.PI;
   root.addChild(tl, br);
 
   if (rank > 10) {
     root.addChild(courtPanel(rank, suit));
+  } else if (rank === 1) {
+    // Ás: naipe grande sobre uma explosão dourada
+    const burst = new Graphics()
+      .poly(star(12, 46, 30)).fill(COLORS.gold).stroke({ width: 3, color: OUT });
+    burst.position.set(BASE_W / 2, BASE_H / 2 + 4);
+    const pip = punchText(SUIT_GLYPHS[suit], 64, color, BODY, '800', 3);
+    pip.position.set(BASE_W / 2, BASE_H / 2 + 4);
+    root.addChild(burst, pip);
   } else {
-    const pip = label(SUIT_GLYPHS[suit], rank === 1 ? 74 : 60, color);
+    const pip = punchText(SUIT_GLYPHS[suit], 58, color, BODY, '800', 3);
     pip.position.set(BASE_W / 2, BASE_H / 2 + 4);
     root.addChild(pip);
   }
@@ -186,24 +238,35 @@ function buildFace(renderer: Renderer, suit: Suit, rank: number): Texture {
 }
 
 function buildBack(renderer: Renderer): Texture {
+  const W = BASE_W, H = BASE_H;
   const root = new Container();
-  const g = new Graphics().roundRect(0, 0, BASE_W, BASE_H, RADIUS).fill(COLORS.back);
-  const inset = 9;
-  const step = 14;
-  // Losangos dentro da moldura interna.
-  for (let y = inset + step / 2; y < BASE_H - inset; y += step) {
-    for (let x = inset + step / 2; x < BASE_W - inset; x += step) {
-      const r = 4.5;
-      if (x - r < inset || x + r > BASE_W - inset || y - r < inset || y + r > BASE_H - inset) continue;
-      g.poly([x, y - r, x + r, y, x, y + r, x - r, y]).fill(COLORS.backAlt);
-    }
+
+  // Metade vermelha e metade azul, divididas na diagonal: os dois corners do ringue.
+  const art = new Container();
+  const g = new Graphics();
+  g.rect(0, 0, W, H).fill(COLORS.ink);
+  g.poly([0, 0, W, 0, W, H * 0.36, 0, H * 0.64]).fill(COLORS.inkRed);
+  for (let y = 4; y < H; y += 7) {
+    for (let x = 4 + ((y / 7) % 2) * 3.5; x < W; x += 7) g.circle(x, y, 1.3).fill({ color: 0x000000, alpha: 0.22 });
   }
-  g.roundRect(inset - 3, inset - 3, BASE_W - 2 * inset + 6, BASE_H - 2 * inset + 6, 8).stroke({ width: 3, color: COLORS.paper, alpha: 0.85 });
-  g.roundRect(1, 1, BASE_W - 2, BASE_H - 2, RADIUS).stroke({ width: 2, color: COLORS.paper });
-  g.circle(BASE_W / 2, BASE_H / 2, 22).fill(COLORS.paper);
-  const mark = label('B', 30, COLORS.back, DISPLAY, '400');
-  mark.position.set(BASE_W / 2, BASE_H / 2 + 1);
-  root.addChild(g, mark);
+  g.moveTo(0, H * 0.64).lineTo(W, H * 0.36).stroke({ width: 5, color: 0xffffff });
+  art.addChild(g);
+  const mask = new Graphics().roundRect(0, 0, W, H, RADIUS).fill(0xffffff);
+  art.addChild(mask);
+  art.mask = mask;
+
+  const emblem = new Graphics()
+    .poly(star(10, 34, 22)).fill(COLORS.gold).stroke({ width: 3, color: OUT })
+    .circle(0, 0, 18).fill(COLORS.outline).stroke({ width: 2, color: 0xffffff });
+  emblem.position.set(W / 2, H / 2);
+  const mark = punchText('B', 22, COLORS.gold, CHUNKY, '400', 2);
+  mark.position.set(W / 2, H / 2 + 1);
+
+  const frame = new Graphics()
+    .roundRect(7, 7, W - 14, H - 14, 7).stroke({ width: 2, color: 0xffffff, alpha: 0.85 })
+    .roundRect(1.75, 1.75, W - 3.5, H - 3.5, RADIUS - 1).stroke({ width: 3.5, color: OUT });
+
+  root.addChild(art, emblem, mark, frame);
   const tex = renderer.generateTexture({ target: root, resolution: 3, antialias: true });
   root.destroy({ children: true });
   return tex;
