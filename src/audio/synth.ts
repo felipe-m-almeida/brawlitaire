@@ -33,6 +33,9 @@ export interface NoiseOpts {
   attack?: number;
 }
 
+/** Ganho de cada canal com o controle no máximo. */
+const BUS_MAX: Record<Bus, number> = { sfx: 1, music: 0.5 };
+
 export const midiToFreq = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
 export class Synth {
@@ -41,6 +44,8 @@ export class Synth {
   private buses!: Record<Bus, GainNode>;
   private noiseBuffer!: AudioBuffer;
   private enabled: Record<Bus, boolean> = { sfx: true, music: true };
+  /** Volume escolhido pelo jogador, de 0 a 1. */
+  private volume: Record<Bus, number> = { sfx: 0.8, music: 0.8 };
 
   get ready() { return !!this.ctx && this.ctx.state === 'running'; }
   get context() { return this.ctx; }
@@ -69,8 +74,8 @@ export class Synth {
       comp.ratio.value = 4;
       this.master.connect(comp).connect(ctx.destination);
       this.buses = { sfx: ctx.createGain(), music: ctx.createGain() };
-      this.buses.sfx.gain.value = this.enabled.sfx ? 0.65 : 0;
-      this.buses.music.gain.value = this.enabled.music ? 0.32 : 0;
+      this.buses.sfx.gain.value = this.gainFor('sfx');
+      this.buses.music.gain.value = this.gainFor('music');
       this.buses.sfx.connect(this.master);
       this.buses.music.connect(this.master);
       const len = ctx.sampleRate;
@@ -90,18 +95,40 @@ export class Synth {
     if (this.ctx.state === 'running') this.readyListeners.forEach(fn => fn());
   }
 
+  /**
+   * Ganho do canal. A curva é quadrática porque o ouvido percebe volume em escala logarítmica:
+   * com ela, o meio do controle soa como metade do volume. Em 80% fica no nível de antes do controle.
+   */
+  private gainFor(bus: Bus) {
+    if (!this.enabled[bus]) return 0;
+    return BUS_MAX[bus] * this.volume[bus] ** 2;
+  }
+
+  private applyGain(bus: Bus) {
+    if (!this.ctx) return;
+    this.buses[bus].gain.setTargetAtTime(this.gainFor(bus), this.ctx.currentTime, 0.05);
+  }
+
   setEnabled(bus: Bus, on: boolean) {
     this.enabled[bus] = on;
-    if (!this.ctx) return;
-    const target = on ? (bus === 'sfx' ? 0.65 : 0.32) : 0;
-    this.buses[bus].gain.setTargetAtTime(target, this.ctx.currentTime, 0.05);
+    this.applyGain(bus);
   }
 
   isEnabled(bus: Bus) { return this.enabled[bus]; }
 
+  setVolume(bus: Bus, value: number) {
+    this.volume[bus] = Math.min(1, Math.max(0, value));
+    this.applyGain(bus);
+  }
+
+  getVolume(bus: Bus) { return this.volume[bus]; }
+
+  /** Canal ligado e com volume acima de zero. */
+  isAudible(bus: Bus) { return this.enabled[bus] && this.volume[bus] > 0; }
+
   tone(o: ToneOpts) {
     const ctx = this.ctx;
-    if (!ctx || !this.enabled[o.bus ?? 'sfx']) return;
+    if (!ctx || !this.isAudible(o.bus ?? 'sfx')) return;
     const t0 = ctx.currentTime + (o.at ?? 0);
     const vol = o.vol ?? 0.2;
     const attack = o.attack ?? 0.004;
@@ -130,7 +157,7 @@ export class Synth {
 
   noise(o: NoiseOpts) {
     const ctx = this.ctx;
-    if (!ctx || !this.enabled[o.bus ?? 'sfx']) return;
+    if (!ctx || !this.isAudible(o.bus ?? 'sfx')) return;
     const t0 = ctx.currentTime + (o.at ?? 0);
     const src = ctx.createBufferSource();
     src.buffer = this.noiseBuffer;

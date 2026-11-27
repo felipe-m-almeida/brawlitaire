@@ -18,33 +18,89 @@ const readBest = () => { try { return Number(localStorage.getItem(BEST_KEY)) || 
 const saveBest = (p: number) => { try { if (p > readBest()) localStorage.setItem(BEST_KEY, String(p)); } catch { /* sem storage */ } };
 const newSeed = () => (Math.random() * 2 ** 32) >>> 0;
 
-const MUSIC_KEY = 'brawlitaire-music';
-const SFX_KEY = 'brawlitaire-sfx';
+type Bus = 'music' | 'sfx';
+const PREF_KEY: Record<Bus, string> = { music: 'brawlitaire-music', sfx: 'brawlitaire-sfx' };
+const VOL_KEY: Record<Bus, string> = { music: 'brawlitaire-music-vol', sfx: 'brawlitaire-sfx-vol' };
 const readPref = (key: string) => { try { return localStorage.getItem(key) !== 'off'; } catch { return true; } };
 const savePref = (key: string, on: boolean) => { try { localStorage.setItem(key, on ? 'on' : 'off'); } catch { /* sem storage */ } };
+const readVol = (key: string) => {
+  try {
+    const raw = localStorage.getItem(key);
+    const v = raw === null ? NaN : Number(raw);
+    return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 80;
+  } catch { return 80; }
+};
+const saveVol = (key: string, v: number) => { try { localStorage.setItem(key, String(v)); } catch { /* sem storage */ } };
 
-/** Botões de liga/desliga da música e dos efeitos, com a escolha lembrada no navegador. */
-function setupSoundButtons(onMusicChange: () => void) {
-  const wire = (id: string, bus: 'music' | 'sfx', key: string, after?: () => void) => {
-    const btn = document.getElementById(id)!;
+/**
+ * Mixer do placar: o alto-falante abre um painel com volume e liga/desliga da música e dos
+ * efeitos. As escolhas ficam guardadas no navegador.
+ */
+function setupMixer(onMusicChange: () => void) {
+  const soundBtn = document.getElementById('soundBtn')!;
+  const mixer = document.getElementById('mixer')!;
+
+  const paintMain = () => soundBtn.classList.toggle('off', !synth.isAudible('music') && !synth.isAudible('sfx'));
+
+  const wire = (bus: Bus, after?: () => void) => {
+    const btn = document.getElementById(`${bus}Btn`)!;
+    const range = document.getElementById(`${bus}Vol`) as HTMLInputElement;
+    const out = document.getElementById(`${bus}Val`)!;
+    const row = btn.closest('.mix-row')!;
     const paint = () => {
-      const on = synth.isEnabled(bus);
+      const on = synth.isAudible(bus);
+      const pct = Math.round(synth.getVolume(bus) * 100);
       btn.setAttribute('aria-pressed', String(on));
       btn.classList.toggle('off', !on);
+      row.classList.toggle('off', !on);
+      range.value = String(pct);
+      range.style.setProperty('--fill', `${pct}%`);
+      out.textContent = synth.isEnabled(bus) ? String(pct) : 'OFF';
+      paintMain();
     };
+
     btn.addEventListener('click', () => {
       synth.unlock();
-      const on = !synth.isEnabled(bus);
+      const on = !synth.isAudible(bus);
+      // Ligar com o controle no zero não adiantaria: volta para um nível audível.
+      if (on && synth.getVolume(bus) === 0) { synth.setVolume(bus, 0.5); saveVol(VOL_KEY[bus], 50); }
       synth.setEnabled(bus, on);
-      savePref(key, on);
+      savePref(PREF_KEY[bus], on);
       paint();
       after?.();
       if (on && bus === 'sfx') sfx.pick();
     });
+
+    range.addEventListener('input', () => {
+      synth.unlock();
+      const pct = Number(range.value);
+      synth.setVolume(bus, pct / 100);
+      saveVol(VOL_KEY[bus], pct);
+      // Mexer no volume de um canal desligado o liga de novo.
+      if (pct > 0 && !synth.isEnabled(bus)) { synth.setEnabled(bus, true); savePref(PREF_KEY[bus], true); }
+      paint();
+      after?.();
+    });
+    // Ao soltar o controle dos efeitos, um som de amostra mostra o volume escolhido.
+    if (bus === 'sfx') range.addEventListener('change', () => sfx.place());
+
     paint();
   };
-  wire('musicBtn', 'music', MUSIC_KEY, onMusicChange);
-  wire('sfxBtn', 'sfx', SFX_KEY);
+
+  wire('music', onMusicChange);
+  wire('sfx');
+
+  const setOpen = (open: boolean) => {
+    mixer.hidden = !open;
+    soundBtn.setAttribute('aria-expanded', String(open));
+  };
+  soundBtn.addEventListener('click', () => setOpen(mixer.hidden));
+  document.addEventListener('pointerdown', e => {
+    if (!mixer.hidden && !mixer.contains(e.target as Node) && !soundBtn.contains(e.target as Node)) setOpen(false);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !mixer.hidden) { setOpen(false); soundBtn.focus(); }
+  });
 }
 
 function renderHelp() {
@@ -85,13 +141,15 @@ async function boot() {
 
   // Áudio: o navegador só libera som depois de um gesto do jogador.
   const fighting = () => !!game && !game.state.result;
-  const startMusic = () => { if (synth.ready && synth.isEnabled('music') && fighting()) music.start(); };
-  synth.setEnabled('music', readPref(MUSIC_KEY));
-  synth.setEnabled('sfx', readPref(SFX_KEY));
+  const startMusic = () => { if (synth.ready && synth.isAudible('music') && fighting() && !music.playing) music.start(); };
+  for (const bus of ['music', 'sfx'] as const) {
+    synth.setEnabled(bus, readPref(PREF_KEY[bus]));
+    synth.setVolume(bus, readVol(VOL_KEY[bus]) / 100);
+  }
   synth.onReady(startMusic);
   const unlock = () => synth.unlock();
   for (const type of ['click', 'touchend', 'keydown'] as const) window.addEventListener(type, unlock, { passive: true });
-  setupSoundButtons(() => { if (synth.isEnabled('music')) startMusic(); else music.stop(); });
+  setupMixer(() => { if (synth.isAudible('music')) startMusic(); else music.stop(); });
 
   const board = new Board(app, textures, {
     onEvents: ev => hud.update(game.state, ev),
