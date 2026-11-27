@@ -9,11 +9,43 @@ import { Board } from './view/board';
 import { buildTextures } from './view/textures';
 import { Hud } from './ui/hud';
 import { closeOverlay, showLose, showWin } from './ui/overlay';
+import { synth } from './audio/synth';
+import { sfx } from './audio/sfx';
+import { music } from './audio/music';
 
 const BEST_KEY = 'brawlitaire-best';
 const readBest = () => { try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch { return 0; } };
 const saveBest = (p: number) => { try { if (p > readBest()) localStorage.setItem(BEST_KEY, String(p)); } catch { /* sem storage */ } };
 const newSeed = () => (Math.random() * 2 ** 32) >>> 0;
+
+const MUSIC_KEY = 'brawlitaire-music';
+const SFX_KEY = 'brawlitaire-sfx';
+const readPref = (key: string) => { try { return localStorage.getItem(key) !== 'off'; } catch { return true; } };
+const savePref = (key: string, on: boolean) => { try { localStorage.setItem(key, on ? 'on' : 'off'); } catch { /* sem storage */ } };
+
+/** Botões de liga/desliga da música e dos efeitos, com a escolha lembrada no navegador. */
+function setupSoundButtons(onMusicChange: () => void) {
+  const wire = (id: string, bus: 'music' | 'sfx', key: string, after?: () => void) => {
+    const btn = document.getElementById(id)!;
+    const paint = () => {
+      const on = synth.isEnabled(bus);
+      btn.setAttribute('aria-pressed', String(on));
+      btn.classList.toggle('off', !on);
+    };
+    btn.addEventListener('click', () => {
+      synth.unlock();
+      const on = !synth.isEnabled(bus);
+      synth.setEnabled(bus, on);
+      savePref(key, on);
+      paint();
+      after?.();
+      if (on && bus === 'sfx') sfx.pick();
+    });
+    paint();
+  };
+  wire('musicBtn', 'music', MUSIC_KEY, onMusicChange);
+  wire('sfxBtn', 'sfx', SFX_KEY);
+}
 
 function renderHelp() {
   const list = document.getElementById('helpPowers')!;
@@ -51,9 +83,21 @@ async function boot() {
   let run: { phase: number; mods: Mods } = { phase: 1, mods: { ...START_MODS } };
   let game: Game;
 
+  // Áudio: o navegador só libera som depois de um gesto do jogador.
+  const fighting = () => !!game && !game.state.result;
+  const startMusic = () => { if (synth.ready && synth.isEnabled('music') && fighting()) music.start(); };
+  synth.setEnabled('music', readPref(MUSIC_KEY));
+  synth.setEnabled('sfx', readPref(SFX_KEY));
+  const unlock = () => { synth.unlock(); startMusic(); };
+  window.addEventListener('pointerdown', unlock, { once: false, passive: true });
+  window.addEventListener('keydown', unlock);
+  setupSoundButtons(() => { if (synth.isEnabled('music')) startMusic(); else music.stop(); });
+
   const board = new Board(app, textures, {
     onEvents: ev => hud.update(game.state, ev),
     onReject: text => hud.feed(text, 'info'),
+    onFight: startMusic,
+    onEndStart: () => music.stop(),
     onEnd: result => {
       if (result === 'win') {
         saveBest(run.phase);
@@ -92,14 +136,14 @@ async function boot() {
   document.getElementById('helpClose')!.addEventListener('click', () => { help.hidden = true; });
   document.getElementById('giveUp')!.addEventListener('click', () => {
     help.hidden = true;
-    if (!game.state.result) { game.state.result = 'lose'; showLose(game.state, readBest(), newRun); }
+    if (!game.state.result) { game.state.result = 'lose'; music.stop(); showLose(game.state, readBest(), newRun); }
   });
   document.getElementById('restart')!.addEventListener('click', () => { help.hidden = true; newRun(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') help.hidden = true; });
 
   startPhase();
   // Exposto só para depuração no console.
-  (window as unknown as { brawl: unknown }).brawl = { get game() { return game; }, board, app, textures };
+  (window as unknown as { brawl: unknown }).brawl = { get game() { return game; }, board, app, textures, synth, music, sfx };
 }
 
 boot();

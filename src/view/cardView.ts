@@ -31,7 +31,7 @@ export class CardView extends Container {
   private sprung = false;
   private chain = 0;
 
-  constructor(readonly cardId: number, private readonly front: Texture, private readonly backTex: Texture) {
+  constructor(readonly cardId: number, private front: Texture, private readonly backTex: Texture) {
     super();
     this.shadow.roundRect(-BASE_W / 2, -BASE_H / 2, BASE_W, BASE_H, RADIUS).fill({ color: 0x000000, alpha: 0.38 });
     this.shadow.position.set(2, 5);
@@ -125,6 +125,13 @@ export class CardView extends Container {
   }
 
   get faceTexture(): Texture { return this.front; }
+
+  /** Troca a arte da frente (versão normal ou compacta) mantendo o estado da carta. */
+  setFront(tex: Texture) {
+    if (this.front === tex) return;
+    this.front = tex;
+    this.refresh();
+  }
 
   /** Empurrão no corpo da carta (golpe), sem mexer na posição da mesa. */
   knock(dx: number, dy: number) {

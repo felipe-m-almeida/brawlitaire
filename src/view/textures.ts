@@ -25,7 +25,8 @@ export const SUIT_GLYPHS = ['♠', '♥', '♦', '♣'];
 export const RANK_LABELS = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 
 export interface CardTextures {
-  face(suit: Suit, rank: number): Texture;
+  /** compact: versão para carta pequena (celular), com número e naipe grandes no topo. */
+  face(suit: Suit, rank: number, compact?: boolean): Texture;
   back: Texture;
 }
 
@@ -237,6 +238,50 @@ function buildFace(renderer: Renderer, suit: Suit, rank: number): Texture {
   return tex;
 }
 
+/**
+ * Carta para tela pequena. Numa pilha só aparece o topo de cada carta, então número e naipe
+ * ocupam uma faixa alta no alto; o resto da carta mostra o naipe ou a figura.
+ */
+function buildCompactFace(renderer: Renderer, suit: Suit, rank: number): Texture {
+  const color = suitColor(suit);
+  const root = new Container();
+  const bg = new Graphics().roundRect(0, 0, BASE_W, BASE_H, RADIUS).fill(COLORS.paper);
+  halftone(bg, color, false, true);
+  bg.roundRect(1.75, 1.75, BASE_W - 3.5, BASE_H - 3.5, RADIUS - 1).stroke({ width: 3.5, color: OUT });
+  root.addChild(bg);
+
+  // O canto direito fica livre para o selo de poder.
+  const ten = rank === 10;
+  const rankText = punchText(RANK_LABELS[rank], ten ? 34 : 48, color, CHUNKY, '400', 3);
+  rankText.position.set(ten ? 30 : 29, 33);
+  const suitText = punchText(SUIT_GLYPHS[suit], ten ? 34 : 40, color, BODY, '800', 2.5);
+  suitText.position.set(ten ? 73 : 66, 32);
+  root.addChild(rankText, suitText);
+
+  if (rank > 10) {
+    const fig = courtHalf(rank, suit);
+    fig.scale.set(1.3);
+    fig.position.set((BASE_W - FRAME.w * 1.3) / 2, BASE_H - 8 - HALF * 1.3);
+    const frame = new Graphics()
+      .rect(fig.x - 1.5, fig.y - 1.5, FRAME.w * 1.3 + 3, HALF * 1.3 + 3).stroke({ width: 3, color: OUT });
+    root.addChild(fig, frame);
+  } else if (rank === 1) {
+    const burst = new Graphics().poly(star(12, 38, 25)).fill(COLORS.gold).stroke({ width: 3, color: OUT });
+    burst.position.set(BASE_W / 2, 112);
+    const pip = punchText(SUIT_GLYPHS[suit], 52, color, BODY, '800', 3);
+    pip.position.set(BASE_W / 2, 112);
+    root.addChild(burst, pip);
+  } else {
+    const pip = punchText(SUIT_GLYPHS[suit], 62, color, BODY, '800', 3);
+    pip.position.set(BASE_W / 2, 114);
+    root.addChild(pip);
+  }
+
+  const tex = renderer.generateTexture({ target: root, resolution: 2, antialias: true });
+  root.destroy({ children: true });
+  return tex;
+}
+
 function buildBack(renderer: Renderer): Texture {
   const W = BASE_W, H = BASE_H;
   const root = new Container();
@@ -275,8 +320,15 @@ function buildBack(renderer: Renderer): Texture {
 export function buildTextures(renderer: Renderer): CardTextures {
   const faces = new Map<string, Texture>();
   for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) faces.set(`${s}-${r}`, buildFace(renderer, s as Suit, r));
+  // As compactas só são geradas na primeira vez que a tela fica pequena.
+  const compact = new Map<string, Texture>();
   return {
-    face: (suit, rank) => faces.get(`${suit}-${rank}`)!,
+    face: (suit, rank, small = false) => {
+      const key = `${suit}-${rank}`;
+      if (!small) return faces.get(key)!;
+      if (!compact.has(key)) compact.set(key, buildCompactFace(renderer, suit, rank));
+      return compact.get(key)!;
+    },
     back: buildBack(renderer),
   };
 }

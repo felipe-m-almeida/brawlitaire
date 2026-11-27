@@ -131,6 +131,11 @@ button {
   transition: transform 0.08s, box-shadow 0.08s, filter 0.15s;
 }
 button:hover { filter: brightness(1.15); }
+#helpBtn .short { display: none; }
+
+.sound { display: flex; gap: 6px; }
+.sound button:not(#helpBtn) { background: var(--blue); min-width: 38px; font-size: 11px; }
+.sound button.off { background: #3a3550; color: var(--muted); text-decoration: line-through; text-decoration-thickness: 2px; }
 button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
 
@@ -254,10 +259,25 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
 #helpClose, #giveUp { background: var(--blue); }
 
 @media (max-width: 620px) {
-  .hud { gap: 8px 12px; }
-  .brand { flex: 1 0 auto; }
-  .meter { order: 5; flex-basis: 100%; }
+  .hud { gap: 6px 10px; padding-block: max(8px, env(safe-area-inset-top, 0px)) 8px; }
+  .brand { flex: 1 0 auto; font-size: 18px; }
+  /* Duas linhas: marca, round e status em cima; barra de pontos e "?" embaixo. */
+  .meter { order: 5; flex: 1 1 240px; }
+  .meter { flex-basis: 160px; }
+  .sound { order: 6; align-self: flex-end; }
+  .sound button { min-width: 32px; padding: 8px 6px 7px; font-size: 9px; }
+  .bar { height: 12px; margin-top: 5px; }
+  .round { padding: 4px 8px; }
+  .round b { font-size: 14px; }
   .stats { gap: 8px; }
+  .stat { min-width: 40px; }
+  .stat b { font-size: 13px; }
+  button { padding: 8px 9px 7px; font-size: 9px; }
+  #helpBtn { padding: 8px 10px 7px; font-size: 12px; }
+  #helpBtn .long { display: none; }
+  #helpBtn .short { display: inline; }
+  /* No celular, as linhas de CRT atrapalham a leitura das cartas: fica só a vinheta. */
+  #stage::after { background: radial-gradient(ellipse 120% 90% at 50% 50%, transparent 65%, rgba(0, 0, 0, 0.5) 100%); }
 }
 
 @media (prefers-reduced-motion: reduce) {

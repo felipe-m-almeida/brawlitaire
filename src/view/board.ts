@@ -5,12 +5,15 @@ import type { Card, GameEvent } from '../engine/types';
 import { CardView } from './cardView';
 import { Fx } from './fx';
 import { Arena } from './arena';
+import { abilitySound, sfx } from '../audio/sfx';
 import { playAbility, type AbilityCtx, type AbilityId } from './abilityFx';
 import { BASE_W, COLORS, type CardTextures } from './textures';
 
 interface Layout {
   cw: number;
   ch: number;
+  /** Carta pequena: usa a arte compacta. */
+  compact: boolean;
   scale: number;
   colX: number[];
   topY: number;
@@ -35,6 +38,10 @@ export interface BoardHooks {
   onEvents(ev: GameEvent[]): void;
   onEnd(result: 'win' | 'lose'): void;
   onReject(text: string): void;
+  /** O "LUTE!" bateu: hora de começar a música. */
+  onFight?(): void;
+  /** A fase acabou (antes do painel): hora de parar a música. */
+  onEndStart?(result: 'win' | 'lose'): void;
 }
 
 /** Mesa de jogo no PixiJS: posiciona as cartas, anima lances e traduz arrastar/clicar em ações do motor. */
@@ -82,7 +89,7 @@ export class Board {
 
     const stockPos = this.stockPos();
     for (const card of game.piles().flat()) {
-      const v = new CardView(card.id, this.tex.face(card.suit, card.rank), this.tex.back);
+      const v = new CardView(card.id, this.tex.face(card.suit, card.rank, this.L.compact), this.tex.back);
       v.setScaleBase(this.L.scale);
       v.position.set(stockPos.x, stockPos.y);
       v.zIndex = 0;
@@ -115,8 +122,12 @@ export class Board {
       v.zIndex = t.z;
     }
     const dealEnd = 0.15 + order.length * step + 0.5;
+    const fightAt = Math.max(1.45, dealEnd - 0.2);
     this.fx.announce(`ROUND ${game.state.phase}`, 0xffffff, { delay: 0.25, hold: 0.55 });
-    this.fx.announce('LUTE!', 0xffd23f, { delay: Math.max(1.45, dealEnd - 0.2), hold: 0.4, shake: 12 });
+    this.fx.announce('LUTE!', 0xffd23f, { delay: fightAt, hold: 0.4, shake: 12 });
+    gsap.delayedCall(0.5, () => sfx.round());
+    gsap.delayedCall(fightAt + 0.27, () => { sfx.fight(); this.hooks.onFight?.(); });
+    order.forEach((_, i) => { if (i % 3 === 0) gsap.delayedCall(0.15 + i * step, () => sfx.draw()); });
     this.lockedUntil = performance.now() + Math.max(dealEnd, 1.9) * 1000;
   }
 
@@ -134,6 +145,7 @@ export class Board {
       gsap.killTweensOf(v);
       v.rotation = 0;
       v.setScaleBase(this.L.scale);
+      v.setFront(this.tex.face(card.suit, card.rank, this.L.compact));
       v.setFace(card.up);
       v.position.set(t.x, t.y);
       v.zIndex = t.z;
@@ -146,18 +158,26 @@ export class Board {
     const { width: w, height: h } = this.app.screen;
     this.laidOut = { w, h };
     this.arena.draw(w, h);
-    const pad = Math.max(10, Math.min(28, w * 0.025));
-    const gap = w < 520 ? 5 : 14;
+    // Tela estreita: margem e espaço mínimos entre colunas, para a carta ganhar cada pixel.
+    const narrow = w < 520;
+    const pad = narrow ? 4 : Math.max(10, Math.min(28, w * 0.025));
+    const gap = narrow ? 3 : 14;
     let cw = Math.min(118, (w - 2 * pad - 6 * gap) / 7);
     cw = Math.min(cw, (h - 2 * pad) / (1.4 * 3.4));
     cw = Math.max(36, cw);
     const ch = cw * 1.4;
+    // Carta pequena usa a arte compacta, com o número numa faixa alta no topo;
+    // o leque abre o bastante para essa faixa aparecer inteira em cada carta da pilha.
+    const compact = cw < 76;
     const total = cw * 7 + gap * 6;
     const left = (w - total) / 2;
     const colX = Array.from({ length: 7 }, (_, i) => left + cw / 2 + i * (cw + gap));
-    const topY = pad + ch / 2;
-    const tabTop = pad + ch + Math.max(16, ch * 0.2);
-    return { cw, ch, scale: cw / BASE_W, colX, topY, tabTop, up: ch * 0.27, down: ch * 0.12, bottom: h - pad };
+    const topY = pad + (narrow ? 6 : 0) + ch / 2;
+    const tabTop = topY + ch / 2 + Math.max(narrow ? 12 : 16, ch * 0.2);
+    return {
+      cw, ch, compact, scale: cw / BASE_W, colX, topY, tabTop,
+      up: ch * (compact ? 0.37 : 0.27), down: ch * (compact ? 0.1 : 0.12), bottom: h - pad,
+    };
   }
 
   private stockPos() { return { x: this.L.colX[0], y: this.L.topY }; }
@@ -263,13 +283,27 @@ export class Board {
     const end = ev.find(e => e.type === 'end');
     if (end && end.type === 'end') {
       this.lockedUntil = Number.POSITIVE_INFINITY;
+      this.hooks.onEndStart?.(end.result);
       if (end.result === 'win') {
         gsap.delayedCall(0.5, () => this.fx.confetti());
+        gsap.delayedCall(0.45, () => sfx.victory());
         this.fx.announce('VITÓRIA!', 0xffd23f, { delay: 0.45, hold: 0.8, shake: 14 });
       } else {
+        gsap.delayedCall(0.5, () => sfx.knockout());
         this.fx.announce('K.O.', 0xe0262b, { delay: 0.35, hold: 0.9, shake: 24, size: 1.5, flash: 0xe0262b });
       }
       gsap.delayedCall(2.0, () => this.hooks.onEnd(end.result));
+    }
+  }
+
+  /** Sons imediatos do lance; os de pontos e poderes tocam junto com a animação, em playFx. */
+  private playMoveSounds(ev: GameEvent[]) {
+    for (const e of ev) {
+      if (e.type === 'move') sfx.place();
+      if (e.type === 'draw') sfx.draw();
+      if (e.type === 'recycle' || e.type === 'shuffleStock') sfx.shuffle();
+      if (e.type === 'flip' && !ev.some(x => x.type === 'draw' && x.cardId === e.cardId)) gsap.delayedCall(0.2, () => sfx.flip());
+      if (e.type === 'combo' && e.reset) sfx.comboBreak();
     }
   }
 
@@ -279,6 +313,7 @@ export class Board {
     if (!ev.length) {
       const top = this.game.state.stock.at(-1) ?? this.game.state.waste.at(-1);
       if (top) this.views.get(top.id)?.wiggle();
+      sfx.reject();
       this.hooks.onReject('O monte acabou e não há mais voltas.');
       return;
     }
@@ -291,6 +326,8 @@ export class Board {
     const L = this.L;
     let t = 0.22;
     let stack = 0;
+    this.playMoveSounds(ev);
+    const combo = this.game!.state.combo;
     for (const e of ev) {
       switch (e.type) {
         case 'score': {
@@ -301,6 +338,9 @@ export class Board {
           const y = p.y - L.ch * 0.25 - stack * L.cw * 0.3;
           stack++;
           gsap.delayedCall(t, () => {
+            if (e.kind === 'found') sfx.foundation(combo);
+            else if (e.kind === 'move') sfx.score(combo);
+            else if (e.kind === 'reveal') sfx.score(1);
             this.fx.floatText(p.x, y, `${good ? '+' : '−'}${Math.abs(e.amount)}`, color, size);
             if (e.kind === 'found') { this.fx.burst(p.x, p.y, [COLORS.gold, 0xfff2c4], 22, 360); this.fx.ring(p.x, p.y, COLORS.gold, L.cw * 0.6); }
             if (e.kind === 'move') this.fx.burst(p.x, p.y - L.ch * 0.3, 0xf6f3ea, 8, 200, { size: 3 });
@@ -311,6 +351,7 @@ export class Board {
         case 'power': {
           const p = at(e.cardId);
           gsap.delayedCall(t, () => {
+            abilitySound(e.power);
             playAbility(e.power, this.abilityCtx(p, e.cardId));
             this.fx.floatText(p.x, p.y - L.ch * 0.75, e.label.toUpperCase(), COLORS.gold, L.cw * 0.26);
           });
@@ -322,6 +363,7 @@ export class Board {
           const target = e.targetId !== undefined ? at(e.targetId) : undefined;
           gsap.delayedCall(t, () => {
             this.fx.smoke(p.x, p.y, COLORS.curse);
+            abilitySound(e.curse);
             playAbility(e.curse, this.abilityCtx(p, e.cardId, target && e.targetId !== undefined ? { ...target, id: e.targetId } : undefined));
             this.fx.floatText(p.x, p.y - L.ch * 0.8, e.label.toUpperCase(), 0xd9ccff, L.cw * 0.24);
           });
@@ -330,6 +372,9 @@ export class Board {
         }
         case 'shuffleStock':
           gsap.delayedCall(t, () => this.fx.shake(10));
+          break;
+        case 'combo':
+          if (!e.reset) { const value = e.value; gsap.delayedCall(t, () => sfx.comboUp(value)); }
           break;
         default:
           break;
@@ -396,11 +441,13 @@ export class Board {
       if (Math.hypot(x - d.startX, y - d.startY) < 7) return;
       if (this.game!.isLocked(d.src)) {
         this.views.get(d.ids[0])?.wiggle();
+        sfx.reject();
         this.hooks.onReject('Carta presa: faça lances que pontuam para soltar.');
         this.drag = null;
         return;
       }
       d.moved = true;
+      sfx.pick();
       d.ids.forEach((id, i) => {
         const v = this.views.get(id)!;
         gsap.killTweensOf(v, 'x,y,rotation');
@@ -428,6 +475,7 @@ export class Board {
       if (game.canMove(d.src, dest)) { this.act(game.move(d.src, dest)); return; }
     }
     lead.wiggle(0.1);
+    sfx.reject();
     this.sync([]);
   }
 
