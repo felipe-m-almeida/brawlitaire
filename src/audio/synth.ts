@@ -46,7 +46,15 @@ export class Synth {
   get context() { return this.ctx; }
   now() { return this.ctx?.currentTime ?? 0; }
 
-  /** Cria e destrava o áudio. Só funciona dentro de um gesto do jogador (toque, clique, tecla). */
+  private readyListeners: (() => void)[] = [];
+
+  /** Chamado sempre que o áudio passa a tocar (o navegador liberou depois de um gesto). */
+  onReady(fn: () => void) { this.readyListeners.push(fn); }
+
+  /**
+   * Cria e destrava o áudio. Só funciona dentro de um gesto que o navegador aceita como
+   * ativação: click, touchend, keydown. No celular, pointerdown/touchstart não servem.
+   */
   unlock() {
     if (!this.ctx) {
       const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -69,8 +77,17 @@ export class Synth {
       this.noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
       const data = this.noiseBuffer.getChannelData(0);
       for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      ctx.addEventListener('statechange', () => {
+        if (ctx.state === 'running') this.readyListeners.forEach(fn => fn());
+      });
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
+    // iOS antigo só libera depois de tocar algo dentro do gesto: um buffer mudo basta.
+    const blip = this.ctx.createBufferSource();
+    blip.buffer = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
+    blip.connect(this.ctx.destination);
+    blip.start();
+    if (this.ctx.state === 'running') this.readyListeners.forEach(fn => fn());
   }
 
   setEnabled(bus: Bus, on: boolean) {

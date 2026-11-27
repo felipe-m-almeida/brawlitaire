@@ -88,9 +88,9 @@ async function boot() {
   const startMusic = () => { if (synth.ready && synth.isEnabled('music') && fighting()) music.start(); };
   synth.setEnabled('music', readPref(MUSIC_KEY));
   synth.setEnabled('sfx', readPref(SFX_KEY));
-  const unlock = () => { synth.unlock(); startMusic(); };
-  window.addEventListener('pointerdown', unlock, { once: false, passive: true });
-  window.addEventListener('keydown', unlock);
+  synth.onReady(startMusic);
+  const unlock = () => synth.unlock();
+  for (const type of ['click', 'touchend', 'keydown'] as const) window.addEventListener(type, unlock, { passive: true });
   setupSoundButtons(() => { if (synth.isEnabled('music')) startMusic(); else music.stop(); });
 
   const board = new Board(app, textures, {
@@ -141,7 +141,22 @@ async function boot() {
   document.getElementById('restart')!.addEventListener('click', () => { help.hidden = true; newRun(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') help.hidden = true; });
 
-  startPhase();
+  // Tela de início: o toque nela libera o som, então a primeira luta já começa com música.
+  board.idle();
+  const start = document.getElementById('start')!;
+  let started = false;
+  const begin = () => {
+    if (started) return;
+    started = true;
+    synth.unlock();
+    start.classList.add('leaving');
+    setTimeout(() => { start.hidden = true; }, 350);
+    startPhase();
+  };
+  start.addEventListener('click', begin);
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') begin(); });
+  (document.getElementById('startBtn') as HTMLButtonElement).focus();
+
   // Exposto só para depuração no console.
   (window as unknown as { brawl: unknown }).brawl = { get game() { return game; }, board, app, textures, synth, music, sfx };
 }

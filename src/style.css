@@ -134,8 +134,53 @@ button:hover { filter: brightness(1.15); }
 #helpBtn .short { display: none; }
 
 .sound { display: flex; gap: 6px; }
-.sound button:not(#helpBtn) { background: var(--blue); min-width: 38px; font-size: 11px; }
-.sound button.off { background: #3a3550; color: var(--muted); text-decoration: line-through; text-decoration-thickness: 2px; }
+.sound .icon { display: grid; place-items: center; width: 38px; height: 34px; padding: 0; background: var(--blue); }
+.icon svg { width: 18px; height: 18px; overflow: visible; }
+.icon .glyph { fill: currentColor; }
+.icon .waves, .icon .slash, .icon .cross { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.icon .slash, .icon .cross { display: none; stroke: #ff4d5e; stroke-width: 2.4; }
+.icon.off { background: #2b2744; color: var(--muted); }
+.icon.off .slash, .icon.off .cross { display: inline; }
+.icon.off .waves { display: none; }
+
+/* ---------- Tela de início ---------- */
+#start {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding-block: 16px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 40%, rgba(20, 12, 50, 0.55), rgba(5, 4, 12, 0.92));
+  cursor: pointer;
+  transition: opacity 0.35s, transform 0.35s;
+}
+#start.leaving { opacity: 0; transform: scale(1.08); pointer-events: none; }
+.start-box { display: grid; justify-items: center; gap: 18px; text-align: center; }
+.start-eyebrow { margin: 0; font: 10px/1.4 var(--pixel); color: var(--cyan); text-transform: uppercase; }
+.start-logo {
+  margin: 0;
+  font: 400 clamp(26px, 8.2vw, 96px)/0.95 var(--chunky);
+  max-width: 100%;
+  text-transform: uppercase;
+  color: var(--gold);
+  text-shadow: 6px 6px 0 var(--ink), 0 0 30px rgba(255, 42, 109, 0.6);
+  animation: logoIn 0.6s cubic-bezier(.2,1.5,.4,1) both;
+}
+.start-logo span { color: var(--red); }
+.start-cta {
+  font-size: clamp(11px, 2.6vw, 14px);
+  padding: 14px 18px 12px;
+  background: var(--red);
+  animation: blink 1s steps(2, start) infinite;
+}
+.start-note { margin: 0; color: var(--muted); font-size: 13px; max-width: 34ch; }
+@keyframes blink { to { visibility: hidden; } }
+@keyframes logoIn { from { transform: scale(2.4); opacity: 0; } to { transform: none; opacity: 1; } }
 button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
 
@@ -265,7 +310,7 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
   .meter { order: 5; flex: 1 1 240px; }
   .meter { flex-basis: 160px; }
   .sound { order: 6; align-self: flex-end; }
-  .sound button { min-width: 32px; padding: 8px 6px 7px; font-size: 9px; }
+  .sound .icon { width: 34px; height: 30px; }
   .bar { height: 12px; margin-top: 5px; }
   .round { padding: 4px 8px; }
   .round b { font-size: 14px; }

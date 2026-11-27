@@ -25,14 +25,34 @@
       <div class="stat"><b id="passes">2</b><small>VOLTAS</small></div>
     </div>
     <div class="sound">
-      <button id="musicBtn" type="button" aria-label="Música" aria-pressed="true" title="Música">♪</button>
-      <button id="sfxBtn" type="button" aria-label="Efeitos sonoros" aria-pressed="true" title="Efeitos sonoros">SFX</button>
+      <button id="musicBtn" class="icon" type="button" aria-label="Música" aria-pressed="true" title="Música">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path class="glyph" d="M6 3h2v8.2A2.6 2.6 0 1 1 6 9V3zM13 1.5h2v8.7a2.6 2.6 0 1 1-2-2.5V1.5zM6 3l9-1.5v3L6 6z"/>
+          <path class="slash" d="M1.5 15.5 15.5 1.5"/>
+        </svg>
+      </button>
+      <button id="sfxBtn" class="icon" type="button" aria-label="Efeitos sonoros" aria-pressed="true" title="Efeitos sonoros">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path class="glyph" d="M1.5 5.5h3l4-3.5v12l-4-3.5h-3z"/>
+          <path class="waves" d="M10.5 5.5c1.2 1.4 1.2 3.6 0 5M12.8 3.5c2.3 2.6 2.3 6.4 0 9"/>
+          <path class="cross" d="M10.5 5.5l4.5 5M15 5.5l-4.5 5"/>
+        </svg>
+      </button>
       <button id="helpBtn" type="button" aria-label="Regras"><span class="long">Regras</span><span class="short" aria-hidden="true">?</span></button>
     </div>
   </header>
 
   <main id="stage" aria-label="Mesa de jogo. Arraste uma carta até o destino."></main>
   <div id="feed" aria-live="polite"></div>
+
+  <div id="start">
+    <div class="start-box">
+      <p class="start-eyebrow">Paciência com poderes</p>
+      <h1 class="start-logo">Brawl<span>itaire</span></h1>
+      <button id="startBtn" type="button" class="start-cta">Toque para lutar</button>
+      <p class="start-note">Com som. Dá para desligar a música e os efeitos no placar.</p>
+    </div>
+  </div>
 
   <div id="overlay" hidden></div>
 

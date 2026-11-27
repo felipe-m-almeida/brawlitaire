@@ -131,9 +131,15 @@ export class Board {
     this.lockedUntil = performance.now() + Math.max(dealEnd, 1.9) * 1000;
   }
 
+  /** Mesa vazia (arena e lugares das cartas), mostrada atrás da tela de início. */
+  idle() {
+    this.L = this.computeLayout();
+    this.drawSlots();
+  }
+
   /** Reposiciona tudo sem animação quando o tamanho da mesa muda de verdade. */
   relayout() {
-    if (!this.game) return;
+    if (!this.game) { this.idle(); return; }
     const { width, height } = this.app.screen;
     if (width === this.laidOut.w && height === this.laidOut.h) return;
     this.L = this.computeLayout();
